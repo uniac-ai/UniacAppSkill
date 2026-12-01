@@ -3,7 +3,8 @@
 The application description, compressed. Complete contracts:
 [Composition in YAML](https://docs.uniac.ai/composition/yaml.md),
 [Service](https://docs.uniac.ai/resources/service.md),
-[Volume](https://docs.uniac.ai/resources/volume.md).
+[Volume](https://docs.uniac.ai/resources/volume.md),
+[Domains and routes](https://docs.uniac.ai/resources/domain.md).
 
 ## File shape
 
@@ -14,8 +15,8 @@ The application description, compressed. Complete contracts:
 | `runtime` | No | `yaml`, the only value. |
 
 Every resource needs `type`; unknown fields are rejected at every level.
-Three types exist: `service`, `singleton` (both are definitions) and
-`deployment` (instantiation).
+Five types exist: `service`, `singleton` (both are definitions),
+`deployment` (instantiation), `domain` and `route`.
 
 ## Definitions: `type: service` and `type: singleton`
 
@@ -49,6 +50,40 @@ least one declaration. Renaming a declaration deploys a new service with its
 own hostname, references and volume names; the service under the old name
 and its volume stay in the project until `uniac service delete` and
 `uniac volume delete` delete them.
+
+## Domains and routes: `type: domain` and `type: route`
+
+```yaml
+shop:
+  type: domain
+  name: example.com
+storefront:
+  type: route
+  domain: example.com
+  hostnames: [www.example.com, shop.example.com]
+  service: web
+  port: 8080
+```
+
+| `domain` field | Required | Meaning |
+|---|---|---|
+| `name` | Yes | The domain to hold: one label under `.com`, `.net`, `.org`, `.dev` or `.app`, lowercase letters, digits and hyphens, such as `example.com`. `uniac plan` checks the shape; the deploy refuses another top-level domain, and a name below the registrable one, such as `www.example.com`, which a route serves instead. |
+
+| `route` field | Required | Meaning |
+|---|---|---|
+| `domain` | Yes | The domain whose hostnames the route serves; the account must hold it. |
+| `hostnames` | Yes | 1–10 distinct names under `domain`, such as `www.example.com`; never `domain` itself and never a wildcard. An account's routes name at most 25 hostnames in all. |
+| `service` | Yes | A service name of the project (a deployment declaration's name, in any package). A service not deployed yet is allowed; the route serves it once it exists. |
+| `port` | Yes | An integer, 1–65535: the service's listen port. |
+
+A domain's resource name is a local label, and several packages may declare
+the same `name`. A route's resource name is its name in the project: a DNS
+label, unique across all packages, as service names are. Neither is part of
+the generated description or its digest. A route is independent of
+`public_ports`: a service with none is still reached at the route's
+hostnames. A file needs at least one deployment declaration even when it
+declares domains or routes.
+[Domains and routes](https://docs.uniac.ai/composition/yaml.md#domains-and-routes).
 
 ## References inside `env` values
 
@@ -124,6 +159,9 @@ Ownership and included manifests, each file's schema and resource names,
 `from` lookups, replica counts, endpoint ports and one endpoint per type, env
 counts and lengths, the `size_gb` range, mount paths, unique service names,
 build paths on disk, composed volume names, reference targets and variables,
-reference cycles, and that `vcpu` and `memory_mib` are integers, all checked
-locally and offline; their ranges are checked at deploy. A `size_gb` below
+reference cycles, that `vcpu` and `memory_mib` are integers, and each
+domain's and route's shape and unique route names, all checked locally and
+offline; size ranges are checked at deploy, and whether a domain is sold,
+the account holds a route's domain and the route's service exists when the
+deploy applies them. A `size_gb` below
 the existing volume's is accepted and leaves the volume at its size.

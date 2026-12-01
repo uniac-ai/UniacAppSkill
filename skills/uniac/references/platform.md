@@ -3,7 +3,8 @@
 What Uniac does with a deployed composition, compressed. Complete contracts:
 [How Uniac works](https://docs.uniac.ai/index.md),
 [Service](https://docs.uniac.ai/resources/service.md),
-[Volume](https://docs.uniac.ai/resources/volume.md).
+[Volume](https://docs.uniac.ai/resources/volume.md),
+[Domains and routes](https://docs.uniac.ai/resources/domain.md).
 
 ## Services, replicas and versions
 
@@ -133,6 +134,52 @@ and effective counts match.
 
 Details: [Networking and endpoints](https://docs.uniac.ai/resources/service.md#networking-and-endpoints).
 
+## Domains and routes
+
+- A domain belongs to the account. Uniac buys it for one year from its
+  registrar and registers it with Uniac as the registrant and WHOIS privacy
+  on. Sold: `.com`, `.net`, `.org`, `.dev`, `.app`.
+- A purchase: the price is read (the registrar's one-year price plus the
+  card fee; the renewal price likewise), a person approves or declines it
+  from the bell in the dashboard, availability is read again, the account's
+  card is charged, then the domain is registered.
+
+| Phase | Meaning | Next step |
+|---|---|---|
+| `requested` | Price being read | Wait |
+| `awaiting_approval` | Price known; waits for a person | Approve or decline from the bell |
+| `awaiting_payment`, `registering` | Approved; charging, then registering | Wait |
+| `active` | Held until its expiry | Auto-renew on or off |
+| `expired` | Ended without a renewal | — |
+| `unavailable` | `taken` (registered, or another account is buying it) or `premium` (sold at a premium price, which Uniac does not offer) | Retry if it may have come free |
+| `declined` | A person declined | Retry to ask again |
+| `payment_failed` | `card_declined` or `no_payment_method`; nothing registered | Fix or add the card, then retry |
+| `registration_failed` | `registry_refused` after payment | Retry |
+
+- Renewal: auto-renew is on from the request; the renewal is charged from
+  30 days before expiry, a failed charge tried again daily until expiry, and
+  the registration extended a year once paid. With auto-renew off nothing is
+  charged and the domain expires; a renewal already charged completes.
+  Turning auto-renew off is how a domain is let go.
+- A route belongs to a project: a DNS-label name, a held `domain`, 1–10
+  `hostnames` under it (not the domain itself, no wildcards), a `service`
+  and its listen `port`. An account's routes name at most 25 hostnames.
+- A route holds a hostname when the account holds the domain (`active`) and
+  no earlier route holds it: one route per hostname across the platform, the
+  earliest created, the next taking over when it lets go. Holding is decided
+  after each route change and each change to the account's domains.
+- A held hostname is `pending` while Uniac sets up its DNS record and
+  certificate at the edge, then `ready` at `https://<hostname>`; `refused`
+  is `domain_not_held` or `in_use`. A route's state says nothing about
+  whether the application answers on the port.
+- A route is independent of `public_ports`, may name a service not yet
+  deployed (shown as no service), and stays until deleted. An update keeps
+  serving the hostnames it keeps; a delete stops serving at once.
+
+Details: [Domains](https://docs.uniac.ai/resources/domain.md#domains),
+[Routes](https://docs.uniac.ai/resources/domain.md#routes),
+[Hostnames](https://docs.uniac.ai/resources/domain.md#hostnames).
+
 ## Environment
 
 - Values are strings: up to 64 variables per service, names up to 128 and
@@ -184,7 +231,8 @@ Details: [Volume](https://docs.uniac.ai/resources/volume.md),
 ## Projects and the dashboard
 
 - A project keeps live state independently of the description: a service
-  removed from `uniac.yaml` keeps running until it is deleted.
+  or route removed from `uniac.yaml` stays until it is deleted. Deleting the
+  project deletes its routes; the account's domains stay.
 - The dashboard at https://uniac.ai shows projects, volumes and, per
   service, its state, public endpoints, deployment activity and resource
   usage. It sets replica counts, changes public endpoints, and deletes

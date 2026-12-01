@@ -39,6 +39,12 @@ Markdown is the current text.
   application's listen port: `http` becomes an `https://` address on the
   shared edge, `tcp` a public host with an allocated port. Services reach one
   another privately inside the project.
+- A **domain** (`type: domain`) belongs to the account: Uniac buys it for one
+  year, as its registrant, once a person approves the price from the bell in
+  the dashboard, and it renews yearly while auto-renew is on.
+- A **route** (`type: route`) belongs to the project: it serves one service's
+  HTTP, at a port, at hostnames under a domain the account holds, such as
+  `www.example.com` under `example.com`, beside the service's own endpoints.
 
 Platform behavior: [platform.md](references/platform.md).
 
@@ -54,7 +60,8 @@ Platform behavior: [platform.md](references/platform.md).
 4. **Choose the destination**: `uniac project create <name>`, then
    `uniac link <name-or-slug>`, which writes `.uniac/deploy.json`. Without a
    binding, `deploy` opens a picker and saves the choice.
-5. **Deploy** with `uniac deploy`: every image is built or pulled by the local
+5. **Deploy** with `uniac deploy`: declared domains and routes are applied
+   first, then every image is built or pulled by the local
    Docker daemon for `linux/amd64`, pushed, and every deployment declaration
    submitted as a new version of its service, which replaces the service's
    replicas; each service is then polled for up to five minutes.
@@ -65,6 +72,8 @@ Platform behavior: [platform.md](references/platform.md).
    `uniac exec -it <service> -- sh`. `uniac usage` prints what the account's
    usage cost this month by category and project, and
    `uniac usage --project <name>` that project's cost by service.
+   `uniac domain list`, `uniac route list` and `uniac approval list` show
+   where purchases and hostnames stand.
 
 Commands, destination selection, output and exit codes:
 [operations.md](references/operations.md).
@@ -83,6 +92,7 @@ Commands, destination selection, output and exit codes:
 | How does one service learn another's configuration? | `${{other.VAR}}` reads a variable the other service declares in the same package. |
 | `build` or `image`? | `build: <dir>` when the Dockerfile lives in the repository; `image: <ref>` for a published image. Exactly one of the two. |
 | One file or a workspace? | One `uniac.yaml` for one application. A `workspace` with `includes` when packages in subdirectories each own a `uniac.yaml`; they deploy to one project, and each package's references stay within it. |
+| How does a service get its own domain? | A `domain` resource (`.com`, `.net`, `.org`, `.dev` or `.app`) and a `route` naming hostnames under it, such as `www.example.com`, the service and its listen port. The route needs no `public_ports`. |
 
 ## Behaviors to plan for
 
@@ -147,6 +157,28 @@ Commands, destination selection, output and exit codes:
   `--silent` answers that question on the user's behalf, so an agent passes
   it once the user has asked for that deletion, and deletes a project only
   when its user asks for it.
+- **A domain purchase waits for a person.** `uniac deploy` requests each
+  declared domain the account does not have, which starts its purchase, and
+  goes on without waiting. The platform reads the one-year price (the
+  registrar's price plus the card fee), and a person approves or declines it
+  from the bell in the dashboard; the CLI cannot approve. On approval the
+  account's card is charged, then the domain is registered. Declare a domain
+  the user asked for, and after the deploy tell them the price it printed
+  and where to approve (`uniac domain list` reads it again).
+  A failed purchase (`unavailable`, `declined`, `payment_failed`,
+  `registration_failed`) stays failed across deploys until
+  `uniac domain retry <name>`, which asks for approval again. A domain stays
+  with the account; `uniac domain auto-renew <name> off` lets it expire at
+  the end of its registration.
+- **A route's hostnames follow its domain.** A route holds its hostnames
+  once the account holds the domain and it is `active`, so a route deployed
+  beside a domain still awaiting approval shows its hostnames `refused`, and
+  takes them by itself once the domain is registered, with no new deploy.
+  Each held hostname is `pending` while Uniac sets up its DNS record and
+  certificate, then `ready` at `https://<hostname>`. One route across the
+  platform holds a hostname, the earliest created. A route stays until
+  `uniac route delete <name>` or the project's deletion removes it; removing
+  its declaration deletes nothing.
 - **Each replica's memory is reserved on a node.** A replica no node has
   room for stays `starting`, and the deploy stays in progress until a node
   has room.
@@ -177,7 +209,8 @@ Commands, destination selection, output and exit codes:
 Contracts: [runtime and versions](https://docs.uniac.ai/resources/service.md#runtime-and-deployment-versions), [instances](https://docs.uniac.ai/resources/service.md#instances), [logs](https://docs.uniac.ai/resources/service.md#logs), [exec](https://docs.uniac.ai/resources/service.md#exec), [size](https://docs.uniac.ai/resources/service.md#size),
 [resolution](https://docs.uniac.ai/resources/service.md#resolution), [public endpoints](https://docs.uniac.ai/resources/service.md#public-endpoints),
 [dashboard and removal](https://docs.uniac.ai/resources/service.md#dashboard-and-removal),
-[volume lifecycle](https://docs.uniac.ai/resources/volume.md#lifecycle).
+[volume lifecycle](https://docs.uniac.ai/resources/volume.md#lifecycle),
+[domains](https://docs.uniac.ai/resources/domain.md#domains), [routes](https://docs.uniac.ai/resources/domain.md#routes).
 
 ## Reading the CLI
 
@@ -189,11 +222,19 @@ after a deploy and in `status`: a crash loop shows as `unhealthy` or `failed`
 rows even when the deploy exits 0. A name-only row or a `state unread` warning means the
 submission was accepted and the service's state is unknown, even at exit 0;
 `uniac status <service>` reads it. `endpoint http https://… → :8080` is the
-public address and the container port. `uniac logs` prints
+public address and the container port. After the services and volumes,
+`deploy` prints a `domain` block per declared domain (`change purchase
+requested` when this deploy started the purchase; `state` with the price,
+expiry or failure; `next` with the step for the person) and a `route` block
+per route (`change created` or `updated`, then a `hostname` row each:
+`ready at https://…`, `pending`, `refused` with why, or waiting for the
+decision); `uniac domain list` and `uniac route list` print the same blocks.
+`uniac logs` prints
 `[<instance>] <line>` on stdout, the instance named by the start of its key. Exit codes: 2 usage, 3 auth, 4 not
 linked, 5 manifest, 6 build, 7 push, 8 deployment failed or a platform read
-was refused, 9 platform unreachable, 10 still in progress after five
-minutes (pending); `uniac logs` uses the same codes. `uniac exec` exits
+or write was refused, 9 platform unreachable, 10 still in progress after five
+minutes (pending); `uniac logs` and the `domain`, `route` and `approval`
+commands use the same codes. `uniac exec` exits
 with its command's code, or with `docker exec`'s own: 125 when the CLI or the
 platform failed, 126 not executable, 127 not found, 130 interrupted. A
 command can exit with 125–130 too; each of the CLI's own except 130 also
