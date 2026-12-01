@@ -252,8 +252,10 @@ name that then stays with the account. So the user chooses it:
   4. On approval the card is charged and the domain registered:
      `uniac domain list`, or the next deploy, shows it `active`.
   5. The route takes its hostnames by itself, with no new deploy:
-     `uniac route list` shows each `pending` while its DNS record and
-     certificate are set up, then `ready at https://<hostname>`. A hostname
+     `uniac route list` shows each `pending` until the edge confirms it
+     serves the name with its certificate, then `ready at https://<hostname>`.
+     A `ready` hostname reads `pending` again whenever the edge stops
+     confirming it. A hostname
      set up before its service exists reads `set up at https://<hostname>,
      but answers 404 until service <name> exists`.
   6. A purchase that ends `declined`, `unavailable`, `payment_failed` or

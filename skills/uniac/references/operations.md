@@ -311,7 +311,7 @@ The `domains and routes` step runs before any image work:
   has none; each `hostname` row is `ready at https://<hostname>`, for a
   ready one whose service the project lacks `set up at https://<hostname>,
   but answers 404 until service <name> exists`, `pending,
-  getting its certificate at the edge`, `refused, another route holds it`,
+  waiting for the edge to confirm it serves it`, `refused, another route holds it`,
   `refused, the account does not hold <domain>, or it is not active`, or
   `waiting for the platform to decide whether this route holds it`. An
   `approval` block has `action`, `subject`, `summary`, `state` (`pending
