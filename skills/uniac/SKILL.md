@@ -167,7 +167,9 @@ Commands, destination selection, output and exit codes:
   and where to approve (`uniac domain list` reads it again).
   A failed purchase (`unavailable`, `declined`, `payment_failed`,
   `registration_failed`) stays failed across deploys until
-  `uniac domain retry <name>`, which asks for approval again. A domain stays
+  `uniac domain retry <name>`, which asks for approval again; when the
+  registry refused it after payment (`registration_failed`), Uniac refunds
+  the charge. A domain stays
   with the account; `uniac domain auto-renew <name> off` lets it expire at
   the end of its registration.
 - **A route's hostnames follow its domain.** A route holds its hostnames

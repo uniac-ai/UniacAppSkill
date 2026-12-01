@@ -154,7 +154,7 @@ Details: [Networking and endpoints](https://docs.uniac.ai/resources/service.md#n
 | `unavailable` | `taken` (registered, or another account is buying it) or `premium` (sold at a premium price, which Uniac does not offer) | Retry if it may have come free |
 | `declined` | A person declined | Retry to ask again |
 | `payment_failed` | `card_declined` or `no_payment_method`; nothing registered | Fix or add the card, then retry |
-| `registration_failed` | `registry_refused` after payment | Retry |
+| `registration_failed` | `registry_refused` after payment | Uniac refunds the charge; retry starts a new purchase |
 
 - Renewal: auto-renew is on from the request; the renewal is charged from
   30 days before expiry, a failed charge tried again daily until expiry, and
