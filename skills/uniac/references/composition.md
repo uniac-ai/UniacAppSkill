@@ -67,7 +67,7 @@ storefront:
 
 | `domain` field | Required | Meaning |
 |---|---|---|
-| `name` | Yes | The domain to hold: one label under `.com`, `.net`, `.org`, `.dev` or `.app`, lowercase letters, digits and hyphens, such as `example.com`. `uniac plan` checks the shape; the deploy refuses another top-level domain, and a name below the registrable one, such as `www.example.com`, which a route serves instead. |
+| `name` | Yes | The domain to hold: one label under a top-level domain Uniac sells, lowercase letters, digits and hyphens, such as `example.com`. `uniac domain tlds` lists the sold set, which changes daily with the registrar's. `uniac plan` checks the shape; the deploy refuses an unsold top-level domain, and a name below the registrable one, such as `www.example.com`, which a route serves instead. |
 
 | `route` field | Required | Meaning |
 |---|---|---|

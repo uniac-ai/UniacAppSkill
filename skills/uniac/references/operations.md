@@ -10,7 +10,7 @@ contracts: [Uniac CLI](https://docs.uniac.ai/cli/overview.md),
 
 `npm install -g @uniac/cli` (Node 18+), or `npx -y @uniac/cli …` without
 installing. `uniac version` prints version, commit and build time. This
-skill describes release 0.3.37.
+skill describes release 0.3.38.
 
 ## Commands
 
@@ -29,9 +29,16 @@ skill describes release 0.3.37.
 | `uniac volume delete <name> [--dir <path>] [--silent]` | Deletes a volume no service is bound to, and its data, and waits until the platform has removed it (five-minute deadline); `<name>` is `<service>.<volume>` as `status` lists it. | Credentials, binding |
 | `uniac project delete <name> [--silent]` | Deletes a project with its services, endpoints and every volume and its data, unbound ones included; returns once the platform accepts the deletion. | Credentials |
 | `uniac usage [--month <YYYY-MM>] [--project <name>]` | Prints what the account's usage cost in the current month, or `--month` one of its 24 most recent: total, categories (CPU, Memory, Network, Volume) and projects; `--project` prints that project's categories and a row per service. Changes nothing. | Credentials |
-| `uniac domain list` | Prints the account's domains: each phase with its price, expiry or failure, and the next step. Changes nothing. | Credentials |
+| `uniac domain search <label> [--all]` | Lists the label under every sold top-level domain, one line per name: `unconfirmed`, `taken` or `not known`, the first-year and renewal prices; the first 50 names, `--all` every one; then the counts. Answered from the registries' zones. Changes nothing. | Credentials |
+| `uniac domain check <name>` | Checks the name at the registrar now: `available` with its one-year price and today's renewal price, or `unavailable` with `taken`, `premium` or `trademark_claim`. Changes nothing. | Credentials |
+| `uniac domain tlds` | Lists the sold top-level domains and a standard name's prices under each. Changes nothing. | Credentials |
+| `uniac domain list` | Prints the account's domains: each phase with its price, expiry or failure, its registration date, and the next step. Changes nothing. | Credentials |
 | `uniac domain retry <name>` | Starts a new purchase of a domain whose purchase failed; it waits for a person's approval again. | Credentials |
 | `uniac domain auto-renew <name> on\|off` | Turns an active domain's yearly renewal on or off; off, it expires at the end of its registration, and a renewal already charged completes. | Credentials |
+| `uniac domain delete <name> [--silent]` | Deletes a domain that is `unavailable`, `declined`, `payment_failed` or `expired`, with its DNS records. A deploy that still declares it requests it again. | Credentials |
+| `uniac domain records <name>` | Prints a domain's DNS records, each with its id, what it sets and its phase. Changes nothing. | Credentials |
+| `uniac domain record-add <name> <type> <host> <value> [--priority <n>]` | Adds an `MX`, `TXT` or `CNAME` record; written at the registrar once the domain is active. | Credentials |
+| `uniac domain record-remove <name> <id> [--silent]` | Removes the record with that id from the domain. | Credentials |
 | `uniac route list [--dir <path>]` | Prints the linked project's routes: domain, service and port, and each hostname's phase. Changes nothing. | Credentials, binding |
 | `uniac route delete <name> [--dir <path>] [--silent]` | Deletes a route at once; its hostnames stop being served. | Credentials, binding |
 | `uniac approval list [--phase pending\|approved\|declined]` | Prints the account's approvals, newest first, and their decisions. Changes nothing; a person decides each at https://uniac.ai/approvals. | Credentials |
@@ -117,8 +124,9 @@ The `domains and routes` step runs before any image work:
 
 ## Deleting
 
-- In a terminal, `service delete`, `volume delete`, `route delete` and
-  `project delete` show what they delete and ask for the typed name; another
+- In a terminal, `service delete`, `volume delete`, `route delete`,
+  `project delete` and `domain delete` show what they delete and ask for the
+  typed name, and `domain record-remove` for the domain's name; another
   answer deletes nothing (exit 2). `--silent` skips the question and changes nothing else. Without a
   terminal, `--silent` is required, or the command exits 2 before any request.
 - `service delete` and `volume delete` poll until what they delete is gone;
@@ -135,10 +143,19 @@ The `domains and routes` step runs before any image work:
   project only when its user asks for it.
 - `route delete` returns once the route is deleted: its hostnames stop being
   served at once. A deploy that still declares the route creates it again.
+- `domain delete` removes the domain and its DNS records at once; routes
+  naming it stay, their hostnames `refused`. The platform refuses any other
+  phase with its reason (exit 8): an active domain is let go with
+  `uniac domain auto-renew <name> off` and deleted once `expired`. A deploy
+  that still declares the domain requests it again, a new purchase, so
+  remove the declaration first. `domain record-remove` takes the record out
+  of every read at once, and off the registrar after.
 - Success prints `Deleted service <name> from project <project>.` (plus the
   kept volume), `Deleted volume <name> and its data from project <project>.`,
   `Deleted route <name> from project <project>. Its hostnames are no longer
-  served: <hostnames>.`, or `Deleted project <name>.` and that the platform
+  served: <hostnames>.`, `Deleted domain <name>, which was <phase>.` (and that
+  a deploy still declaring it requests it again), `Removed <record> from
+  <domain>; the registrar's entry is removed after.`, or `Deleted project <name>.` and that the platform
   finishes removing its services, endpoints and volumes; failure prints the
   `status` error block.
   [Deleting services, volumes and projects](https://docs.uniac.ai/cli/overview.md#deleting-services-volumes-and-projects).
@@ -254,14 +271,24 @@ The `domains and routes` step runs before any image work:
   service into one `Deleted services` row, each last.
 - `deploy` then prints a `domain` block per declared domain and a `route`
   block per declared route; `domain list|retry|auto-renew` print `domain`
-  blocks, `route list` `route` blocks, `approval list` `approval` blocks,
-  each on stdout with the error block on stderr:
+  blocks, `domain check` an `offer` block, `domain records|record-add`
+  `record` blocks, `route list` `route` blocks, `approval list` `approval`
+  blocks, each on stdout with the error block on stderr:
 
   ```text
   domain    example.com
     change  purchase requested
-    state   awaiting approval to buy it for $11.63 for one year; it renews each year for $11.63 while auto-renew is on
+    state   awaiting approval to buy it for $11.63 for one year; it renews each year at the registrar's renewal price, $11.63 today, while auto-renew is on
     next    approve or decline it from the bell in the dashboard
+
+  offer    example.net
+    state  available for $11.63 for one year; it renews each year at the registrar's renewal price, $11.63 today
+    next   declare it in uniac.yaml and deploy; a person approves the purchase from the bell in the dashboard
+
+  record    rec_7d2
+    domain  example.com
+    sets    MX @ smtp.google.com, priority 1
+    state   pending: being written at the registrar
 
   route       storefront
     change    created
@@ -272,10 +299,14 @@ The `domains and routes` step runs before any image work:
 
   `change` (deploy only) is `purchase requested`, `created` or `updated`,
   absent when nothing changed. A domain's `state` is a sentence per phase
-  (`active until <time>; renews each year for <price>` or `; auto-renew is
-  off, so it expires then`, a failure with its reason), `renewal` a renewal
-  under way, `next` the person's step (approve from the bell, or run
-  `uniac domain retry <name>`, after fixing the card for a failed payment).
+  (`active until <time>; renews each year at the registrar's renewal price,
+  <price> today` or `; auto-renew is off, so it expires then`, a failure with
+  its reason), `registered` its registration date, `renewal` a renewal under
+  way, `next` the person's step (approve from the bell; run
+  `uniac domain retry <name>`, after fixing the card for a failed payment; or,
+  for a name unavailable for a premium price or a trademark, choose another
+  name and `uniac domain delete <name>`). A record's `state` is `pending`,
+  `ready`, or `refused` until its domain is active.
   A route's `service` row adds `(the project has no service <name>)` when it
   has none; each `hostname` row is `ready at https://<hostname>`, for a
   ready one whose service the project lacks `set up at https://<hostname>,
@@ -285,6 +316,12 @@ The `domains and routes` step runs before any image work:
   `waiting for the platform to decide whether this route holds it`. An
   `approval` block has `action`, `subject`, `summary`, `state` (`pending
   since <time>`, `approved at`, `declined at`) and, pending, `next`.
+  `domain search` prints a table, `name  offer  first year  renews`, one
+  line per name with no trailing padding (so `grep 'taken$'` selects the
+  taken names), then `<n> names: <counts>.`, with
+  `Showing the first 50 in name order; --all prints every one.` when
+  bounded, and a line naming `uniac domain check <name>`. `domain tlds`
+  prints `tld  first year  renews` and `<n> top-level domains are sold.`
   [Domains, routes and approvals](https://docs.uniac.ai/cli/output.md#domains-routes-and-approvals).
 - Per-service `release` blocks record the submission outcome: `accepted`,
   `rejected`, `not attempted`, or `acceptance unconfirmed` (the server may
