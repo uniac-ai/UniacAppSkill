@@ -29,7 +29,7 @@ skill describes release 0.3.38.
 | `uniac volume delete <name> [--dir <path>] [--silent]` | Deletes a volume no service is bound to, and its data, and waits until the platform has removed it (five-minute deadline); `<name>` is `<service>.<volume>` as `status` lists it. | Credentials, binding |
 | `uniac project delete <name> [--silent]` | Deletes a project with its services, endpoints and every volume and its data, unbound ones included; returns once the platform accepts the deletion. | Credentials |
 | `uniac usage [--month <YYYY-MM>] [--project <name>]` | Prints what the account's usage cost in the current month, or `--month` one of its 24 most recent: total, categories (CPU, Memory, Network, Volume) and projects; `--project` prints that project's categories and a row per service. Changes nothing. | Credentials |
-| `uniac domain search <label> [--all]` | Lists the label under every sold top-level domain, one line per name: `unconfirmed`, `taken` or `not known`, the first-year and renewal prices; the first 50 names, `--all` every one; then the counts. Answered from the registries' zones. Changes nothing. | Credentials |
+| `uniac domain search <label> [--all]` | Lists the label under every sold top-level domain, one line per name: `unconfirmed`, `taken` or `not known`, the first-year and renewal prices; 50 names, those under `com`, `net`, `org`, `dev`, `app`, `io`, `co` and `xyz` first where sold, then name order, or with `--all` every name in name order; then the counts. Answered from the registries' zones. Changes nothing. | Credentials |
 | `uniac domain check <name>` | Checks the name at the registrar now: `available` with its one-year price and today's renewal price, or `unavailable` with `taken`, `premium` or `trademark_claim`. Changes nothing. | Credentials |
 | `uniac domain tlds` | Lists the sold top-level domains and a standard name's prices under each. Changes nothing. | Credentials |
 | `uniac domain list` | Prints the account's domains: each phase with its price, expiry or failure, its registration date, and the next step. Changes nothing. | Credentials |
@@ -319,7 +319,7 @@ The `domains and routes` step runs before any image work:
   `domain search` prints a table, `name  offer  first year  renews`, one
   line per name with no trailing padding (so `grep 'taken$'` selects the
   taken names), then `<n> names: <counts>.`, with
-  `Showing the first 50 in name order; --all prints every one.` when
+  `<n> more not shown; --all prints every name in name order.` when
   bounded, and a line naming `uniac domain check <name>`. `domain tlds`
   prints `tld  first year  renews` and `<n> top-level domains are sold.`
   [Domains, routes and approvals](https://docs.uniac.ai/cli/output.md#domains-routes-and-approvals).

@@ -208,8 +208,10 @@ name that then stays with the account. So the user chooses it:
   every top-level domain Uniac sells, one line per name with its phase and
   its first-year and renewal prices: `unconfirmed` (absent from its
   registry's zone, refreshed twice a day, so probably free), `taken`, or
-  `not known` (no zone data). It prints the first 50; `--all` prints every
-  one. Show the user the candidates with both prices, and let them pick.
+  `not known` (no zone data). It prints 50: those under `com`, `net`, `org`,
+  `dev`, `app`, `io`, `co` and `xyz` first, where sold, then the rest in name
+  order; `--all` prints every name in name order, the form to grep. Show
+  the user the candidates with both prices, and let them pick.
   The sold set is whatever `uniac domain tlds` lists today; it changes with
   the registrar's, so read it rather than assume one.
 - **Confirm the pick before declaring it.** `uniac domain check <name>` asks
