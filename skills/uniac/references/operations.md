@@ -10,17 +10,17 @@ contracts: [Uniac CLI](https://docs.uniac.ai/cli/overview.md),
 
 `npm install -g @uniac/cli` (Node 18+), or `npx -y @uniac/cli …` without
 installing. `uniac version` prints version, commit and build time. This
-skill describes release 0.3.36.
+skill describes release 0.3.37.
 
 ## Commands
 
 | Command | What it does | Needs |
 |---|---|---|
 | `uniac init` | Writes a starter `uniac.yaml` (a prebuilt-image definition `<name>-definition` and its deployment declaration `<name>`) after prompting for the service name; refuses if one exists. | Nothing |
-| `uniac plan [--json] [--full] [--dir <path>]` | Validates the description and previews every deployment; `--json` prints `{project, digest, deployable, declarations}`. | Nothing |
+| `uniac plan [--json] [--full] [--dir <path>]` | Validates the description and previews every deployment, then lists the declared domains (`Domains`, each noting that the deploy requests its purchase if the account does not hold it) and routes (`Routes`, hostnames `→ <service>:<port>`), from the files alone; `--json` prints `{project, digest, deployable, declarations}`. | Nothing |
 | `uniac project create <name>` | Creates a project on the account; prints name and slug. | Credentials |
 | `uniac link [-C <path>] [name-or-slug]` | Binds the local project to a remote one in `.uniac/deploy.json`; an exact slug or unique name skips the picker. | Credentials |
-| `uniac deploy [--dir <path>]` | Plans, builds or pulls images with local Docker (`linux/amd64`), pushes, submits every declaration, polls each service's deployment until it succeeds or fails, up to five minutes. | Credentials, Docker |
+| `uniac deploy [--dir <path>]` | Plans, applies declared domains and routes, builds or pulls images with local Docker (`linux/amd64`), pushes, submits every declaration, polls each service's deployment until it succeeds or fails, up to five minutes. | Credentials, Docker |
 | `uniac status [--dir <path>] [service]` | Reads the linked project's state; whole-project status also lists volumes. | Credentials, binding |
 | `uniac logs <service> [--instance <id>] [-f] [--previous] [--tail <n>] [--since <time>] [--timestamps] [--dir <path>]` | Prints what the service's instances write, each line prefixed with its instance; `-f` follows them until interrupted. | Credentials, binding |
 | `uniac exec <service> [--instance <id>] [-i] [--dir <path>] -- <command> [<arg>...]` | Runs one command in a running instance, prints its stdout and stderr, and exits with its exit code. | Credentials, binding |
@@ -29,6 +29,12 @@ skill describes release 0.3.36.
 | `uniac volume delete <name> [--dir <path>] [--silent]` | Deletes a volume no service is bound to, and its data, and waits until the platform has removed it (five-minute deadline); `<name>` is `<service>.<volume>` as `status` lists it. | Credentials, binding |
 | `uniac project delete <name> [--silent]` | Deletes a project with its services, endpoints and every volume and its data, unbound ones included; returns once the platform accepts the deletion. | Credentials |
 | `uniac usage [--month <YYYY-MM>] [--project <name>]` | Prints what the account's usage cost in the current month, or `--month` one of its 24 most recent: total, categories (CPU, Memory, Network, Volume) and projects; `--project` prints that project's categories and a row per service. Changes nothing. | Credentials |
+| `uniac domain list` | Prints the account's domains: each phase with its price, expiry or failure, and the next step. Changes nothing. | Credentials |
+| `uniac domain retry <name>` | Starts a new purchase of a domain whose purchase failed; it waits for a person's approval again. | Credentials |
+| `uniac domain auto-renew <name> on\|off` | Turns an active domain's yearly renewal on or off; off, it expires at the end of its registration, and a renewal already charged completes. | Credentials |
+| `uniac route list [--dir <path>]` | Prints the linked project's routes: domain, service and port, and each hostname's phase. Changes nothing. | Credentials, binding |
+| `uniac route delete <name> [--dir <path>] [--silent]` | Deletes a route at once; its hostnames stop being served. | Credentials, binding |
+| `uniac approval list [--phase pending\|approved\|declined]` | Prints the account's approvals, newest first, and their decisions. Changes nothing; a person decides each at https://uniac.ai/approvals. | Credentials |
 | `uniac auth login \| status \| token \| logout` | Browser sign-in; stored sessions and expiry; the selected credential; remove stored sessions. | — |
 
 Flags may precede or follow the positional argument; a surplus argument is a
@@ -38,22 +44,24 @@ counts and changes public endpoints
 
 ## Which project a command targets
 
-- `plan`, `deploy`, `link`, `status`, `logs`, `exec` and the service and
-  volume deletes find the local project from the current directory: a containing `workspace` root, else the
+- `plan`, `deploy`, `link`, `status`, `logs`, `exec`, the `route` commands
+  and the service and volume deletes find the local project from the current
+  directory: a containing `workspace` root, else the
   nearest `uniac.yaml`. Above the project, only a `uniac.yaml` that declares
   `workspace` counts. A binding found below the root is an error.
 - `.uniac/deploy.json` holds `project_name`, `project_slug`, `gateway_url`,
   `platform_url`; workspace packages share the root binding.
 - `UNIAC_PROJECT_URL` (a gateway URL or slug) replaces the binding as the
-  destination of `deploy`, `status`, `logs`, `exec` and the service and
-  volume deletes: the
+  destination of `deploy`, `status`, `logs`, `exec`, the `route` commands
+  and the service and volume deletes: the
   CLI finds the project in the account's project list, so `deploy` waits for its services and `status`
   reads it. A value naming no project on the account fails with
   `not_linked`: exit 4, or 125 from `exec`.
 - `UNIAC_PLATFORM_URL` selects the platform API origin (default
   `https://api.uniac.ai`) for `project create`, `project delete`, `usage`,
-  `link` and `auth`; a linked `deploy`, `status`, `logs` or `exec` uses the binding's
-  origin and fails on a conflict.
+  `domain`, `approval`, `link` and `auth`; a linked `deploy`, `status`,
+  `logs`, `exec` or `route` command uses the binding's origin and fails on a
+  conflict.
 - Before image work, `deploy` checks the credential and that the bound
   project still matches by name, slug and gateway.
 
@@ -77,7 +85,8 @@ counts and changes public endpoints
 
 ## What `deploy` does, in order
 
-`plan` → `link` (credential and project check) → `build` (shared image work;
+`plan` → `link` (credential and project check) → `domains and routes`, when
+the project declares any (described below) → `build` (shared image work;
 services sharing a source share the build) → `push <service>` →
 `submit <service>` → `observe <service>` (poll every two seconds,
 five-minute deadline), in reference order: a service is submitted after the
@@ -89,11 +98,28 @@ continues; to return to an
 earlier release, deploy that release's sources or images again.
 A local release record is written under `~/.uniac/store` (`UNIAC_STORE_DIR`).
 
+The `domains and routes` step runs before any image work:
+
+1. If the platform does not serve domains (or routes) for the declared ones,
+   `deploy` exits 8 before applying anything.
+2. Each declared domain the account does not have is requested, which starts
+   its purchase. Every other domain is left as it stands, a failed purchase
+   included; only `uniac domain retry` starts that again.
+3. Each declared route is created when absent, updated when its domain,
+   hostnames, service or port differ, and otherwise left alone.
+4. Nothing is deleted, and nothing waits on a purchase or a hostname. A
+   refusal (an unsold top-level domain, a quota) exits 8 before the build,
+   and what was applied before it stays.
+5. After the release, each declared domain and route is read again and
+   printed with where it stands.
+
+[Planning and deployment](https://docs.uniac.ai/cli/overview.md#planning-and-deployment).
+
 ## Deleting
 
-- In a terminal, `service delete`, `volume delete` and `project delete` show
-  what they delete and ask for the typed name; another answer deletes nothing
-  (exit 2). `--silent` skips the question and changes nothing else. Without a
+- In a terminal, `service delete`, `volume delete`, `route delete` and
+  `project delete` show what they delete and ask for the typed name; another
+  answer deletes nothing (exit 2). `--silent` skips the question and changes nothing else. Without a
   terminal, `--silent` is required, or the command exits 2 before any request.
 - `service delete` and `volume delete` poll until what they delete is gone;
   after the deadline (exit 10) or an interruption the platform continues the
@@ -107,10 +133,14 @@ A local release record is written under `~/.uniac/store` (`UNIAC_STORE_DIR`).
   to the deleted project keeps its binding, and `deploy` and `status` there
   exit 4 until `uniac link` selects another project. An agent deletes a
   project only when its user asks for it.
+- `route delete` returns once the route is deleted: its hostnames stop being
+  served at once. A deploy that still declares the route creates it again.
 - Success prints `Deleted service <name> from project <project>.` (plus the
   kept volume), `Deleted volume <name> and its data from project <project>.`,
-  or `Deleted project <name>.` and that the platform finishes removing its
-  services, endpoints and volumes; failure prints the `status` error block.
+  `Deleted route <name> from project <project>. Its hostnames are no longer
+  served: <hostnames>.`, or `Deleted project <name>.` and that the platform
+  finishes removing its services, endpoints and volumes; failure prints the
+  `status` error block.
   [Deleting services, volumes and projects](https://docs.uniac.ai/cli/overview.md#deleting-services-volumes-and-projects).
 
 ## Reading logs
@@ -222,6 +252,40 @@ A local release record is written under `~/.uniac/store` (`UNIAC_STORE_DIR`).
   an unused category is 0 at $0.00. Deleted projects sum into one
   `Deleted projects (<n>)` line, and deleted services with usage tied to no
   service into one `Deleted services` row, each last.
+- `deploy` then prints a `domain` block per declared domain and a `route`
+  block per declared route; `domain list|retry|auto-renew` print `domain`
+  blocks, `route list` `route` blocks, `approval list` `approval` blocks,
+  each on stdout with the error block on stderr:
+
+  ```text
+  domain    example.com
+    change  purchase requested
+    state   awaiting approval to buy it for $11.63 for one year; it renews each year for $11.63 while auto-renew is on
+    next    approve or decline it from the bell in the dashboard
+
+  route       storefront
+    change    created
+    domain    example.com
+    service   web, port 8080
+    hostname  www.example.com: refused, the account does not hold example.com, or it is not active
+  ```
+
+  `change` (deploy only) is `purchase requested`, `created` or `updated`,
+  absent when nothing changed. A domain's `state` is a sentence per phase
+  (`active until <time>; renews each year for <price>` or `; auto-renew is
+  off, so it expires then`, a failure with its reason), `renewal` a renewal
+  under way, `next` the person's step (approve from the bell, or run
+  `uniac domain retry <name>`, after fixing the card for a failed payment).
+  A route's `service` row adds `(the project has no service <name>)` when it
+  has none; each `hostname` row is `ready at https://<hostname>`, for a
+  ready one whose service the project lacks `set up at https://<hostname>,
+  but answers 404 until service <name> exists`, `pending,
+  getting its certificate at the edge`, `refused, another route holds it`,
+  `refused, the account does not hold <domain>, or it is not active`, or
+  `waiting for the platform to decide whether this route holds it`. An
+  `approval` block has `action`, `subject`, `summary`, `state` (`pending
+  since <time>`, `approved at`, `declined at`) and, pending, `next`.
+  [Domains, routes and approvals](https://docs.uniac.ai/cli/output.md#domains-routes-and-approvals).
 - Per-service `release` blocks record the submission outcome: `accepted`,
   `rejected`, `not attempted`, or `acceptance unconfirmed` (the server may
   have accepted it). `state unread` is reported as a warning. Warnings leave
@@ -231,9 +295,11 @@ A local release record is written under `~/.uniac/store` (`UNIAC_STORE_DIR`).
 ## Exit codes
 
 `deploy`, `status`, `logs`, `service delete`, `volume delete`,
-`project delete` and `usage`: 0 success · 2
+`project delete`, `usage` and the `domain`, `route` and `approval`
+commands: 0 success · 2
 `usage` (also a delete without `--silent` or a terminal, a mismatched
-typed name, `logs -f --previous`, or a `--month` not written `YYYY-MM`) · 3 `auth` (no usable
+typed name, `logs -f --previous`, a `--month` not written `YYYY-MM`, an
+`auto-renew` value other than `on`/`off`, or an unknown `--phase`) · 3 `auth` (no usable
 credential or HTTP 401) · 4 `not_linked` (no or mismatched binding, a
 `UNIAC_PROJECT_URL` naming no project, no projects to pick) · 5 `manifest` (description
 or ownership failure, missing build directory or Dockerfile) · 6 `build`
@@ -241,7 +307,9 @@ or ownership failure, missing build directory or Dockerfile) · 6 `build`
 (request or task failure, HTTP 403 or another refused platform read, a
 refused delete such as a missing service or project or a volume a service is
 bound to, a refused log read or an `--instance` matching no instance or
-several, a month or project `usage` does not find)
+several, a month or project `usage` does not find, an operation the platform
+does not serve, a refused domain request, retry or auto-renew change, or a
+refused route write)
 · 9 `unreachable` (transport errors and HTTP 502/503/504/521/522/523/530, or
 an instance's logs unavailable through five minutes of retries) ·
 10 `pending` (`deploy`, `service delete` or `volume delete` stopped observing
