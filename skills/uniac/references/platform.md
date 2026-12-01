@@ -147,7 +147,7 @@ Details: [Networking and endpoints](https://docs.uniac.ai/resources/service.md#n
 | Phase | Meaning | Next step |
 |---|---|---|
 | `requested` | Price being read | Wait |
-| `awaiting_approval` | Price known; waits for a person | Approve or decline from the bell |
+| `awaiting_approval` | Price known; waits for a person | Approve or decline at https://uniac.ai/approvals |
 | `awaiting_payment`, `registering` | Approved; charging, then registering | Wait |
 | `active` | Held until its expiry | Auto-renew on or off |
 | `expired` | Ended without a renewal | — |
@@ -241,4 +241,11 @@ Details: [Volume](https://docs.uniac.ai/resources/volume.md),
   until removal completes;
   see [Dashboard and removal](https://docs.uniac.ai/resources/service.md#dashboard-and-removal).
 - Project names match `^[a-z][a-z0-9-]{0,62}$` and are unique per account;
-  the platform assigns a slug used in URLs and bindings.
+  the platform assigns a slug used in the project's gateway URL and in
+  bindings. The dashboard addresses a project by name:
+  `https://uniac.ai/projects/<name>`.
+- The dashboard's https://uniac.ai/approvals lists pending approvals, each
+  naming the domain and its prices, with Approve and Decline; only a person
+  signed in there decides one, and its bell opens the same list.
+  https://uniac.ai/domains lists the account's domains, with Retry for a
+  failed purchase and Auto-renew for an active domain.

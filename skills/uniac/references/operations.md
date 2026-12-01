@@ -34,7 +34,7 @@ skill describes release 0.3.37.
 | `uniac domain auto-renew <name> on\|off` | Turns an active domain's yearly renewal on or off; off, it expires at the end of its registration, and a renewal already charged completes. | Credentials |
 | `uniac route list [--dir <path>]` | Prints the linked project's routes: domain, service and port, and each hostname's phase. Changes nothing. | Credentials, binding |
 | `uniac route delete <name> [--dir <path>] [--silent]` | Deletes a route at once; its hostnames stop being served. | Credentials, binding |
-| `uniac approval list [--phase pending\|approved\|declined]` | Prints the account's approvals, newest first, and their decisions. Changes nothing; a person decides each from the bell in the dashboard. | Credentials |
+| `uniac approval list [--phase pending\|approved\|declined]` | Prints the account's approvals, newest first, and their decisions. Changes nothing; a person decides each at https://uniac.ai/approvals. | Credentials |
 | `uniac auth login \| status \| token \| logout` | Browser sign-in; stored sessions and expiry; the selected credential; remove stored sessions. | — |
 
 Flags may precede or follow the positional argument; a surplus argument is a

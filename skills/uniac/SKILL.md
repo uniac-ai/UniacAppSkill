@@ -39,12 +39,13 @@ Markdown is the current text.
   application's listen port: `http` becomes an `https://` address on the
   shared edge, `tcp` a public host with an allocated port. Services reach one
   another privately inside the project.
-- A **domain** (`type: domain`) belongs to the account: Uniac buys it for one
-  year, as its registrant, once a person approves the price from the bell in
-  the dashboard, and it renews yearly while auto-renew is on.
-- A **route** (`type: route`) belongs to the project: it serves one service's
-  HTTP, at a port, at hostnames under a domain the account holds, such as
-  `www.example.com` under `example.com`, beside the service's own endpoints.
+- A **domain** (`type: domain`) belongs to the account and outlives its
+  projects: a name Uniac buys for one year with the account's card, as its
+  registrant, renewing yearly while auto-renew is on.
+- A **route** (`type: route`) belongs to a project: hostnames under a domain
+  the account holds, such as `www.example.com` under `example.com`, sent to
+  one service's listen port, beside the service's own endpoints. Domains and
+  routes are separate so that one domain can serve several projects.
 
 Platform behavior: [platform.md](references/platform.md).
 
@@ -92,7 +93,7 @@ Commands, destination selection, output and exit codes:
 | How does one service learn another's configuration? | `${{other.VAR}}` reads a variable the other service declares in the same package. |
 | `build` or `image`? | `build: <dir>` when the Dockerfile lives in the repository; `image: <ref>` for a published image. Exactly one of the two. |
 | One file or a workspace? | One `uniac.yaml` for one application. A `workspace` with `includes` when packages in subdirectories each own a `uniac.yaml`; they deploy to one project, and each package's references stay within it. |
-| How does a service get its own domain? | A `domain` resource (`.com`, `.net`, `.org`, `.dev` or `.app`) and a `route` naming hostnames under it, such as `www.example.com`, the service and its listen port. The route needs no `public_ports`. |
+| How does a service get its own domain? | A `route` to it under a domain the account holds, or under a new `domain` the user agreed to buy: [Buying a domain and routing it](#buying-a-domain-and-routing-it). |
 
 ## Behaviors to plan for
 
@@ -157,30 +158,6 @@ Commands, destination selection, output and exit codes:
   `--silent` answers that question on the user's behalf, so an agent passes
   it once the user has asked for that deletion, and deletes a project only
   when its user asks for it.
-- **A domain purchase waits for a person.** `uniac deploy` requests each
-  declared domain the account does not have, which starts its purchase, and
-  goes on without waiting. The platform reads the one-year price (the
-  registrar's price plus the card fee), and a person approves or declines it
-  from the bell in the dashboard; the CLI cannot approve. On approval the
-  account's card is charged, then the domain is registered. Declare a domain
-  the user asked for, and after the deploy tell them the price it printed
-  and where to approve (`uniac domain list` reads it again).
-  A failed purchase (`unavailable`, `declined`, `payment_failed`,
-  `registration_failed`) stays failed across deploys until
-  `uniac domain retry <name>`, which asks for approval again; when the
-  registry refused it after payment (`registration_failed`), Uniac refunds
-  the charge. A domain stays
-  with the account; `uniac domain auto-renew <name> off` lets it expire at
-  the end of its registration.
-- **A route's hostnames follow its domain.** A route holds its hostnames
-  once the account holds the domain and it is `active`, so a route deployed
-  beside a domain still awaiting approval shows its hostnames `refused`, and
-  takes them by itself once the domain is registered, with no new deploy.
-  Each held hostname is `pending` while Uniac sets up its DNS record and
-  certificate, then `ready` at `https://<hostname>`. One route across the
-  platform holds a hostname, the earliest created. A route stays until
-  `uniac route delete <name>` or the project's deletion removes it; removing
-  its declaration deletes nothing.
 - **Each replica's memory is reserved on a node.** A replica no node has
   room for stays `starting`, and the deploy stays in progress until a node
   has room.
@@ -213,6 +190,61 @@ Contracts: [runtime and versions](https://docs.uniac.ai/resources/service.md#run
 [dashboard and removal](https://docs.uniac.ai/resources/service.md#dashboard-and-removal),
 [volume lifecycle](https://docs.uniac.ai/resources/volume.md#lifecycle),
 [domains](https://docs.uniac.ai/resources/domain.md#domains), [routes](https://docs.uniac.ai/resources/domain.md#routes).
+
+## Buying a domain and routing it
+
+A purchase is a real charge to the user's card, renewed every year, for a
+name that then stays with the account. So the user chooses it:
+
+- **Before declaring a new `type: domain`, or running
+  `uniac domain retry`, ask the user.** Run `uniac domain list` first: a
+  domain the account already holds (`active`) needs only a route, and is the
+  better choice when it fits. Then confirm the exact name, that its
+  top-level domain is sold (`.com`, `.net`, `.org`, `.dev` or `.app`), and
+  that buying it is a yearly charge: the one-year price, the registrar's
+  plus the card fee, which the approval shows before the user decides.
+- **The flow, once the user agrees:**
+  1. Declare the `domain` and a `route` to the service, and run
+     `uniac deploy`. It requests the domain and creates the route before it
+     builds, and waits on neither.
+  2. The deploy prints the domain `awaiting approval to buy it for $<price>
+     for one year` (or `requested` while the price is being read;
+     `uniac domain list` shows it moments later).
+  3. Give the user https://uniac.ai/approvals, where they approve or
+     decline it; the dashboard's bell opens the same list. The agent cannot
+     decide it: only a person signed in to the dashboard can, and the CLI
+     never approves.
+  4. On approval the card is charged and the domain registered:
+     `uniac domain list`, or the next deploy, shows it `active`.
+  5. The route takes its hostnames by itself, with no new deploy:
+     `uniac route list` shows each `pending` while its DNS record and
+     certificate are set up, then `ready at https://<hostname>`.
+  6. A purchase that ends `declined`, `unavailable`, `payment_failed` or
+     `registration_failed` stays so across deploys: report it with the
+     `next` line the CLI prints, and ask the user before
+     `uniac domain retry <name>`, which is a new purchase for them to
+     approve. After a registry refusal (`registration_failed`), Uniac
+     refunds the charge.
+- **Dashboard pages to give the user:** https://uniac.ai/approvals, pending
+  approvals with Approve and Decline, each naming the domain and its prices;
+  https://uniac.ai/domains, the account's domains, with Retry for a failed
+  purchase and Auto-renew for an active one;
+  `https://uniac.ai/projects/<project name>`, the project, addressed by its
+  name.
+- **Routes:**
+  - Hostnames go under the domain, such as `www.example.com` or
+    `app.example.com`. The bare `example.com` is refused, so suggest `www.`.
+  - A route takes 1–10 hostnames, and an account's routes 25 in all.
+  - A route needs no `public_ports`.
+  - One route holds each hostname, the earliest created that names it.
+  - A route stays until `uniac route delete <name>` or the project's
+    deletion; removing its declaration deletes nothing.
+- **Letting a domain go:** ask the user, then
+  `uniac domain auto-renew <name> off`. No further renewal is charged (one
+  already charged completes), and the domain stays `active` until its
+  registration ends, then `expired`.
+
+[Domains and routes](https://docs.uniac.ai/resources/domain.md).
 
 ## Reading the CLI
 
