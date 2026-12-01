@@ -55,7 +55,8 @@ Platform behavior: [platform.md](references/platform.md).
    ([composition.md](references/composition.md)). `uniac init` writes a
    starter for one prebuilt image.
 2. **Validate** with `uniac plan`: schema, references and build paths, checked
-   locally and offline; `--json` prints the generated description.
+   locally and offline, and the declared domains and routes listed;
+   `--json` prints the generated description.
 3. **Sign in once** with `uniac auth login` (browser). In CI, set
    `UNIAC_ACCESS_TOKEN`.
 4. **Choose the destination**: `uniac project create <name>`, then
@@ -196,20 +197,25 @@ Contracts: [runtime and versions](https://docs.uniac.ai/resources/service.md#run
 A purchase is a real charge to the user's card, renewed every year, for a
 name that then stays with the account. So the user chooses it:
 
-- **Before declaring a new `type: domain`, or running
+- **Before a deploy that declares a new `type: domain`, or
   `uniac domain retry`, ask the user.** Run `uniac domain list` first: a
   domain the account already holds (`active`) needs only a route, and is the
-  better choice when it fits. Then confirm the exact name, that its
+  better choice when it fits. With the `domain` and its `route` declared,
+  run `uniac plan`, which reads the files only: its `Domains` section lists
+  each domain the deploy would request, as `example.com  the deploy requests
+  its purchase if the account does not hold it; a person approves it in the
+  dashboard`, and `Routes` each route's hostnames and `→ <service>:<port>`.
+  Show the user that `Domains` line and confirm the exact name, that its
   top-level domain is sold (`.com`, `.net`, `.org`, `.dev` or `.app`), and
   that buying it is a yearly charge: the one-year price, the registrar's
   plus the card fee, which the approval shows before the user decides.
 - **The flow, once the user agrees:**
-  1. Declare the `domain` and a `route` to the service, and run
-     `uniac deploy`. It requests the domain and creates the route before it
-     builds, and waits on neither.
+  1. Run `uniac deploy`. It requests the domain and creates the route
+     before it builds, and waits on neither.
   2. The deploy prints the domain `awaiting approval to buy it for $<price>
-     for one year` (or `requested` while the price is being read;
-     `uniac domain list` shows it moments later).
+     for one year; it renews each year for $<renewal> while auto-renew is
+     on` (or `requested` while the price is being read; `uniac domain list`
+     shows it moments later).
   3. Give the user https://uniac.ai/approvals, where they approve or
      decline it; the dashboard's bell opens the same list. The agent cannot
      decide it: only a person signed in to the dashboard can, and the CLI
@@ -218,7 +224,9 @@ name that then stays with the account. So the user chooses it:
      `uniac domain list`, or the next deploy, shows it `active`.
   5. The route takes its hostnames by itself, with no new deploy:
      `uniac route list` shows each `pending` while its DNS record and
-     certificate are set up, then `ready at https://<hostname>`.
+     certificate are set up, then `ready at https://<hostname>`. A hostname
+     set up before its service exists reads `set up at https://<hostname>,
+     but answers 404 until service <name> exists`.
   6. A purchase that ends `declined`, `unavailable`, `payment_failed` or
      `registration_failed` stays so across deploys: report it with the
      `next` line the CLI prints, and ask the user before
@@ -261,7 +269,8 @@ public address and the container port. After the services and volumes,
 requested` when this deploy started the purchase; `state` with the price,
 expiry or failure; `next` with the step for the person) and a `route` block
 per route (`change created` or `updated`, then a `hostname` row each:
-`ready at https://…`, `pending`, `refused` with why, or waiting for the
+`ready at https://…`, `set up at https://…, but answers 404 until service
+<name> exists`, `pending`, `refused` with why, or waiting for the
 decision); `uniac domain list` and `uniac route list` print the same blocks.
 `uniac logs` prints
 `[<instance>] <line>` on stdout, the instance named by the start of its key. Exit codes: 2 usage, 3 auth, 4 not

@@ -17,7 +17,7 @@ skill describes release 0.3.37.
 | Command | What it does | Needs |
 |---|---|---|
 | `uniac init` | Writes a starter `uniac.yaml` (a prebuilt-image definition `<name>-definition` and its deployment declaration `<name>`) after prompting for the service name; refuses if one exists. | Nothing |
-| `uniac plan [--json] [--full] [--dir <path>]` | Validates the description and previews every deployment; `--json` prints `{project, digest, deployable, declarations}`. | Nothing |
+| `uniac plan [--json] [--full] [--dir <path>]` | Validates the description and previews every deployment, then lists the declared domains (`Domains`, each noting that the deploy requests its purchase if the account does not hold it) and routes (`Routes`, hostnames `→ <service>:<port>`), from the files alone; `--json` prints `{project, digest, deployable, declarations}`. | Nothing |
 | `uniac project create <name>` | Creates a project on the account; prints name and slug. | Credentials |
 | `uniac link [-C <path>] [name-or-slug]` | Binds the local project to a remote one in `.uniac/deploy.json`; an exact slug or unique name skips the picker. | Credentials |
 | `uniac deploy [--dir <path>]` | Plans, applies declared domains and routes, builds or pulls images with local Docker (`linux/amd64`), pushes, submits every declaration, polls each service's deployment until it succeeds or fails, up to five minutes. | Credentials, Docker |
@@ -260,7 +260,7 @@ The `domains and routes` step runs before any image work:
   ```text
   domain    example.com
     change  purchase requested
-    state   awaiting approval to buy it for $11.63 for one year
+    state   awaiting approval to buy it for $11.63 for one year; it renews each year for $11.63 while auto-renew is on
     next    approve or decline it from the bell in the dashboard
 
   route       storefront
@@ -277,7 +277,9 @@ The `domains and routes` step runs before any image work:
   under way, `next` the person's step (approve from the bell, or run
   `uniac domain retry <name>`, after fixing the card for a failed payment).
   A route's `service` row adds `(the project has no service <name>)` when it
-  has none; each `hostname` row is `ready at https://<hostname>`, `pending,
+  has none; each `hostname` row is `ready at https://<hostname>`, for a
+  ready one whose service the project lacks `set up at https://<hostname>,
+  but answers 404 until service <name> exists`, `pending,
   getting its certificate at the edge`, `refused, another route holds it`,
   `refused, the account does not hold <domain>, or it is not active`, or
   `waiting for the platform to decide whether this route holds it`. An
