@@ -41,7 +41,9 @@ Markdown is the current text.
   another privately inside the project.
 - A **domain** (`type: domain`) belongs to the account and outlives its
   projects: a name Uniac buys for one year with the account's card, as its
-  registrant, renewing yearly while auto-renew is on.
+  registrant, renewing yearly while auto-renew is on. It carries the DNS
+  records the account sets on it, for email and for proving the domain to
+  other services.
 - A **route** (`type: route`) belongs to a project: hostnames under a domain
   the account holds, such as `www.example.com` under `example.com`, sent to
   one service's listen port, beside the service's own endpoints. Domains and
@@ -75,7 +77,8 @@ Platform behavior: [platform.md](references/platform.md).
    usage cost this month by category and project, and
    `uniac usage --project <name>` that project's cost by service.
    `uniac domain list`, `uniac route list` and `uniac approval list` show
-   where purchases and hostnames stand.
+   where purchases and hostnames stand, and `uniac domain records <name>` a
+   domain's DNS records.
 
 Commands, destination selection, output and exit codes:
 [operations.md](references/operations.md).
@@ -95,6 +98,8 @@ Commands, destination selection, output and exit codes:
 | `build` or `image`? | `build: <dir>` when the Dockerfile lives in the repository; `image: <ref>` for a published image. Exactly one of the two. |
 | One file or a workspace? | One `uniac.yaml` for one application. A `workspace` with `includes` when packages in subdirectories each own a `uniac.yaml`; they deploy to one project, and each package's references stay within it. |
 | How does a service get its own domain? | A `route` to it under a domain the account holds, or under a new `domain` the user agreed to buy: [Buying a domain and routing it](#buying-a-domain-and-routing-it). |
+| Which name to buy? | The user's pick from `uniac domain search <label>`, confirmed with `uniac domain check <name>` before it is declared. |
+| Email, or proving the domain to a service? | DNS records on the held domain: [DNS records on a domain](#dns-records-on-a-domain). |
 
 ## Behaviors to plan for
 
@@ -197,25 +202,49 @@ Contracts: [runtime and versions](https://docs.uniac.ai/resources/service.md#run
 A purchase is a real charge to the user's card, renewed every year, for a
 name that then stays with the account. So the user chooses it:
 
+- **Start from what the account holds.** `uniac domain list`: a domain
+  already `active` needs only a route, and is the better choice when it fits.
+- **Finding a name.** `uniac domain search <label>` lists the label under
+  every top-level domain Uniac sells, one line per name with its phase and
+  its first-year and renewal prices: `unconfirmed` (absent from its
+  registry's zone, refreshed twice a day, so probably free), `taken`, or
+  `not known` (no zone data). It prints 50: those under `com`, `net`, `org`,
+  `dev`, `app`, `io`, `co` and `xyz` first, where sold, then the rest in name
+  order; `--all` prints every name in name order, the form to grep. Show
+  the user the candidates with both prices, and let them pick.
+  The sold set is whatever `uniac domain tlds` lists today; it changes with
+  the registrar's, so read it rather than assume one.
+- **Confirm the pick before declaring it.** `uniac domain check <name>` asks
+  the registrar now: `available` with the name's own one-year price and
+  today's renewal price, or `unavailable` with `taken`, `premium` (Uniac does
+  not sell premium names) or `trademark_claim` (a trademark is registered
+  for the name, and Uniac does not register a name under a trademark
+  notice). Only `check` turns `unconfirmed` into `available`. Reads spend
+  registrar lookups: a check one or two, a search at most one per 500 top-level
+  domains sold, and an account has 100 an hour; past them the command exits
+  8 naming `account_registrar_lookups`. So check the names the user is
+  choosing between, not a whole search.
 - **Before a deploy that declares a new `type: domain`, or
-  `uniac domain retry`, ask the user.** Run `uniac domain list` first: a
-  domain the account already holds (`active`) needs only a route, and is the
-  better choice when it fits. With the `domain` and its `route` declared,
-  run `uniac plan`, which reads the files only: its `Domains` section lists
-  each domain the deploy would request, as `example.com  the deploy requests
-  its purchase if the account does not hold it; a person approves it in the
-  dashboard`, and `Routes` each route's hostnames and `→ <service>:<port>`.
-  Show the user that `Domains` line and confirm the exact name, that its
-  top-level domain is sold (`.com`, `.net`, `.org`, `.dev` or `.app`), and
-  that buying it is a yearly charge: the one-year price, the registrar's
-  plus the card fee, which the approval shows before the user decides.
+  `uniac domain retry`, ask the user.** With the `domain` and its `route`
+  declared, run `uniac plan`, which reads the files only: its `Domains`
+  section lists each domain the deploy would request, as `example.com  the
+  deploy requests its purchase if the account does not hold it; a person
+  approves it in the dashboard`, and `Routes` each route's hostnames and
+  `→ <service>:<port>`. Show the user that `Domains` line and confirm the
+  exact name, and that buying it is a yearly charge: the one-year price
+  `check` printed, the registrar's plus the card fee, which the approval
+  shows again before the user decides, then each year the registrar's
+  renewal price on the day, which is held from 60 days before each expiry.
+  An account has at most 10 purchases waiting for a decision.
 - **The flow, once the user agrees:**
   1. Run `uniac deploy`. It requests the domain and creates the route
      before it builds, and waits on neither.
   2. The deploy prints the domain `awaiting approval to buy it for $<price>
-     for one year; it renews each year for $<renewal> while auto-renew is
-     on` (or `requested` while the price is being read; `uniac domain list`
-     shows it moments later).
+     for one year; it renews each year at the registrar's renewal price,
+     $<renewal> today, while auto-renew is on` (or `requested` while the
+     price is being read; `uniac domain list` shows it moments later). The
+     name and the trademark are read again on approval, so one taken or
+     claimed meanwhile ends `unavailable` before any charge.
   3. Give the user https://uniac.ai/approvals, where they approve or
      decline it; the dashboard's bell opens the same list. The agent cannot
      decide it: only a person signed in to the dashboard can, and the CLI
@@ -223,16 +252,27 @@ name that then stays with the account. So the user chooses it:
   4. On approval the card is charged and the domain registered:
      `uniac domain list`, or the next deploy, shows it `active`.
   5. The route takes its hostnames by itself, with no new deploy:
-     `uniac route list` shows each `pending` while its DNS record and
-     certificate are set up, then `ready at https://<hostname>`. A hostname
+     `uniac route list` shows each `pending` until the edge confirms it
+     serves the name with its certificate, then `ready at https://<hostname>`.
+     A `ready` hostname reads `pending` again whenever the edge stops
+     confirming it. A hostname
      set up before its service exists reads `set up at https://<hostname>,
      but answers 404 until service <name> exists`.
   6. A purchase that ends `declined`, `unavailable`, `payment_failed` or
      `registration_failed` stays so across deploys: report it with the
      `next` line the CLI prints, and ask the user before
      `uniac domain retry <name>`, which is a new purchase for them to
-     approve. After a registry refusal (`registration_failed`), Uniac
+     approve. For `premium` and `trademark_claim`, `next` is to choose
+     another name. After a registry refusal (`registration_failed`), Uniac
      refunds the charge.
+- **Deleting a domain:** `uniac domain delete <name>` removes one that is
+  `unavailable`, `declined`, `payment_failed` or `expired`, with its DNS
+  records; routes naming it stay, their hostnames `refused`. Remove its
+  declaration from `uniac.yaml` first: a deploy that still declares it
+  requests it again, a new purchase. It asks for the typed name, and
+  without a terminal needs `--silent`. The platform refuses other phases
+  with the reason (exit 8): a pending purchase is declined first, and an
+  active domain is let go with auto-renew.
 - **Dashboard pages to give the user:** https://uniac.ai/approvals, pending
   approvals with Approve and Decline, each naming the domain and its prices;
   https://uniac.ai/domains, the account's domains, with Retry for a failed
@@ -250,9 +290,34 @@ name that then stays with the account. So the user chooses it:
 - **Letting a domain go:** ask the user, then
   `uniac domain auto-renew <name> off`. No further renewal is charged (one
   already charged completes), and the domain stays `active` until its
-  registration ends, then `expired`.
+  registration ends, then `expired`, when `uniac domain delete <name>`
+  removes it.
 
 [Domains and routes](https://docs.uniac.ai/resources/domain.md).
+
+## DNS records on a domain
+
+A held domain carries the records the account sets, for a mail provider or
+for proving the domain to another service: `uniac domain records <name>`
+prints them with their ids, `uniac domain record-add <name> <type> <host>
+<value> [--priority <n>]` adds one, and `uniac domain record-remove <name>
+<id>` removes one.
+
+- `MX` goes at `@`, the domain itself, with `--priority` 0–65535; `TXT` at
+  `@` or at a name starting with `_`, such as `_dmarc`; `CNAME` at a name
+  starting with `_`, such as `selector1._domainkey`, sharing its name with no
+  other record. Other hosts, such as `www`, belong to routes and are
+  refused, and `_acme-challenge` is Uniac's.
+- A `TXT` value holds at most 255 characters. A 2048-bit DKIM key, about
+  400, does not fit: add the `CNAME` the mail provider offers for DKIM
+  instead, such as `selector1._domainkey` pointing to its key.
+- A domain has at most 20 records, each with a 300-second TTL. A record
+  changes by removing it and adding the new one.
+- A record added while the purchase waits reads `refused` and is written
+  once the domain is `active`; then it is `pending` until the registrar
+  reports it, and `ready`.
+
+[DNS records](https://docs.uniac.ai/resources/domain.md#dns-records).
 
 ## Reading the CLI
 
@@ -271,7 +336,9 @@ expiry or failure; `next` with the step for the person) and a `route` block
 per route (`change created` or `updated`, then a `hostname` row each:
 `ready at https://…`, `set up at https://…, but answers 404 until service
 <name> exists`, `pending`, `refused` with why, or waiting for the
-decision); `uniac domain list` and `uniac route list` print the same blocks.
+decision); `uniac domain list` and `uniac route list` print the same blocks,
+`domain list` with a `registered` row, and `domain check` prints an `offer`
+block and `domain records` `record` blocks.
 `uniac logs` prints
 `[<instance>] <line>` on stdout, the instance named by the start of its key. Exit codes: 2 usage, 3 auth, 4 not
 linked, 5 manifest, 6 build, 7 push, 8 deployment failed or a platform read
