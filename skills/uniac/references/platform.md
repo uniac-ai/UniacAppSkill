@@ -162,7 +162,7 @@ Details: [Networking and endpoints](https://docs.uniac.ai/resources/service.md#n
   charged and the domain expires; a renewal already charged completes.
   Turning auto-renew off is how a domain is let go.
 - A route belongs to a project: a DNS-label name, a held `domain`, 1–10
-  `hostnames` under it (not the domain itself, no wildcards), a `service`
+  `hostnames`, each the domain or a name under it (no wildcards), a `service`
   and its listen `port`. An account's routes name at most 25 hostnames.
 - A route holds a hostname when the account holds the domain (`active`) and
   no earlier route holds it: one route per hostname across the platform, the

@@ -60,7 +60,7 @@ shop:
 storefront:
   type: route
   domain: example.com
-  hostnames: [www.example.com, shop.example.com]
+  hostnames: [example.com, www.example.com]
   service: web
   port: 8080
 ```
@@ -72,7 +72,7 @@ storefront:
 | `route` field | Required | Meaning |
 |---|---|---|
 | `domain` | Yes | The domain whose hostnames the route serves; the account must hold it. |
-| `hostnames` | Yes | 1–10 distinct names under `domain`, such as `www.example.com`; never `domain` itself and never a wildcard. An account's routes name at most 25 hostnames in all. |
+| `hostnames` | Yes | 1–10 distinct hostnames, each `domain` or a name under it, such as `example.com` and `app.example.com`; a wildcard is refused. An account's routes name at most 25 hostnames in all. |
 | `service` | Yes | A service name of the project (a deployment declaration's name, in any package). A service not deployed yet is allowed; the route serves it once it exists. |
 | `port` | Yes | An integer, 1–65535: the service's listen port. |
 

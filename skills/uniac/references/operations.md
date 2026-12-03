@@ -10,7 +10,7 @@ contracts: [Uniac CLI](https://docs.uniac.ai/cli/overview.md),
 
 `npm install -g @uniac/cli` (Node 18+), or `npx -y @uniac/cli …` without
 installing. `uniac version` prints version, commit and build time. This
-skill describes release 0.3.38.
+skill describes release 0.3.39.
 
 ## Commands
 
@@ -32,7 +32,7 @@ skill describes release 0.3.38.
 | `uniac domain search <label> [--all]` | Lists the label under every sold top-level domain, one line per name: `unconfirmed`, `taken` or `not known`, the first-year and renewal prices; 50 names, those under `com`, `net`, `org`, `dev`, `app`, `io`, `co` and `xyz` first where sold, then name order, or with `--all` every name in name order; then the counts. Answered from the registries' zones. Changes nothing. | Credentials |
 | `uniac domain check <name>` | Checks the name at the registrar now: `available` with its one-year price and today's renewal price, or `unavailable` with `taken`, `premium` or `trademark_claim`. Changes nothing. | Credentials |
 | `uniac domain tlds` | Lists the sold top-level domains and a standard name's prices under each. Changes nothing. | Credentials |
-| `uniac domain list` | Prints the account's domains: each phase with its price, expiry or failure, its registration date, and the next step. Changes nothing. | Credentials |
+| `uniac domain list` | Prints the account's domains: each phase with its price, expiry or failure, its registration date, whether Uniac's edge serves it, and the next step. Changes nothing. | Credentials |
 | `uniac domain retry <name>` | Starts a new purchase of a domain whose purchase failed; it waits for a person's approval again. | Credentials |
 | `uniac domain auto-renew <name> on\|off` | Turns an active domain's yearly renewal on or off; off, it expires at the end of its registration, and a renewal already charged completes. | Credentials |
 | `uniac domain delete <name> [--silent]` | Deletes a domain that is `unavailable`, `declined`, `payment_failed` or `expired`, with its DNS records. A deploy that still declares it requests it again. | Credentials |
@@ -302,7 +302,8 @@ The `domains and routes` step runs before any image work:
   (`active until <time>; renews each year at the registrar's renewal price,
   <price> today` or `; auto-renew is off, so it expires then`, a failure with
   its reason), `registered` its registration date, `renewal` a renewal under
-  way, `next` the person's step (approve from the bell; run
+  way, `serving` whether Uniac's edge serves the held domain (`serving at the
+  edge` or `being set up at the edge`), `next` the person's step (approve from the bell; run
   `uniac domain retry <name>`, after fixing the card for a failed payment; or,
   for a name unavailable for a premium price or a trademark, choose another
   name and `uniac domain delete <name>`). A record's `state` is `pending`,

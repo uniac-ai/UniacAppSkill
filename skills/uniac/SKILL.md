@@ -44,8 +44,8 @@ Markdown is the current text.
   registrant, renewing yearly while auto-renew is on. It carries the DNS
   records the account sets on it, for email and for proving the domain to
   other services.
-- A **route** (`type: route`) belongs to a project: hostnames under a domain
-  the account holds, such as `www.example.com` under `example.com`, sent to
+- A **route** (`type: route`) belongs to a project: a domain the account
+  holds and names under it, such as `example.com` and `www.example.com`, sent to
   one service's listen port, beside the service's own endpoints. Domains and
   routes are separate so that one domain can serve several projects.
 
@@ -280,8 +280,8 @@ name that then stays with the account. So the user chooses it:
   `https://uniac.ai/projects/<project name>`, the project, addressed by its
   name.
 - **Routes:**
-  - Hostnames go under the domain, such as `www.example.com` or
-    `app.example.com`. The bare `example.com` is refused, so suggest `www.`.
+  - A route's hostnames are its domain or names under it:
+    `hostnames: [example.com, app.example.com]`.
   - A route takes 1–10 hostnames, and an account's routes 25 in all.
   - A route needs no `public_ports`.
   - One route holds each hostname, the earliest created that names it.
