@@ -101,7 +101,7 @@ Commands, destination selection, output and exit codes:
 | How does one service learn another's configuration? | `${{other.VAR}}` reads a variable the other service declares in the same package. |
 | `build` or `image`? | `build: <dir>` when the Dockerfile lives in the repository; `image: <ref>` for a published image. Exactly one of the two. |
 | One file or a workspace? | One `uniac.yaml` for one application. A `workspace` with `includes` when packages in subdirectories each own a `uniac.yaml`; they deploy to one project, and each package's references stay within it. |
-| How does a service get its own domain? | A `route` to it under a domain the account holds, or under a new `domain` the user agreed to buy: [Buying a domain and routing it](#buying-a-domain-and-routing-it). |
+| How does a service get its own domain? | A `route` to it under a domain the account holds, or under a `domain` the user agreed to buy: [Buying a domain and routing it](#buying-a-domain-and-routing-it). |
 | Which name to buy? | The user's pick from `uniac domain search <label>`, confirmed with `uniac domain check <name>` before it is declared. |
 | Email, or proving the domain to a service? | DNS records on the held domain: [DNS records on a domain](#dns-records-on-a-domain). |
 
@@ -232,7 +232,7 @@ name that then stays with the account. So the user chooses it:
   domains sold, and an account has 100 an hour; past them the command exits
   8 naming `account_registrar_lookups`. So check the names the user is
   choosing between, not a whole search.
-- **Before a deploy that declares a new `type: domain`, or
+- **Before a deploy that declares a `type: domain` the account doesn't have, or
   `uniac domain retry`, ask the user.** With the `domain` and its `route`
   declared, run `uniac plan`, which reads the files only: its `Domains`
   section lists each domain the deploy would request, as `example.com  the
@@ -259,7 +259,7 @@ name that then stays with the account. So the user chooses it:
      never approves.
   4. On approval the card is charged and the domain registered:
      `uniac domain list`, or the next deploy, shows it `active`.
-  5. The route takes its hostnames by itself, with no new deploy:
+  5. The route takes its hostnames by itself, without another deploy:
      `uniac route list` shows each `pending` until the edge confirms it
      serves the name with its certificate, then `ready at https://<hostname>`.
      A `ready` hostname reads `pending` again whenever the edge stops
@@ -276,7 +276,7 @@ name that then stays with the account. So the user chooses it:
 - **Deleting a domain:** `uniac domain delete <name>` removes one that is
   `unavailable`, `declined`, `payment_failed` or `expired`, with its DNS
   records; routes naming it stay, their hostnames `refused`. Remove its
-  declaration from `uniac.yaml` first: a deploy that still declares it
+  declaration from `uniac.yaml` first: a deploy that declares it
   requests it again, a new purchase. It asks for the typed name, and
   without a terminal needs `--silent`. The platform refuses other phases
   with the reason (exit 8): a pending purchase is declined first, and an
