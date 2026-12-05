@@ -174,8 +174,8 @@ Details: [Networking and endpoints](https://docs.uniac.ai/resources/service.md#n
   no earlier route holds it: one route per hostname across the platform, the
   earliest created, the next taking over when it lets go. Holding is decided
   after each route change and each change to the account's domains.
-- A held hostname is `pending` while Uniac sets up its DNS record and
-  certificate at the edge, then `ready`: set up, and reaching the service at
+- A held hostname is `pending` until the edge confirms it serves the name
+  with its certificate, and whenever it stops confirming it, then `ready`: set up, and reaching the service at
   `https://<hostname>` once the project has it (404 until then); `refused`
   is `domain_not_held` or `in_use`. A route's state says nothing about
   whether the application answers on the port.

@@ -35,7 +35,7 @@ skill describes release 0.3.40.
 | `uniac domain list` | Prints the account's domains: each phase with its price, expiry or failure, its registration date, whether Uniac's edge serves it, and the next step. Changes nothing. | Credentials |
 | `uniac domain retry <name>` | Starts a new purchase of a domain whose purchase failed; it waits for a person's approval again. | Credentials |
 | `uniac domain auto-renew <name> on\|off` | Turns an active domain's yearly renewal on or off; off, it expires at the end of its registration, and a renewal already charged completes. | Credentials |
-| `uniac domain delete <name> [--silent]` | Deletes a domain that is `unavailable`, `declined`, `payment_failed` or `expired`, with its DNS records. A deploy that still declares it requests it again. | Credentials |
+| `uniac domain delete <name> [--silent]` | Deletes a domain that is `unavailable`, `declined`, `payment_failed` or `expired`, with its DNS records. A deploy that declares it requests it again. | Credentials |
 | `uniac domain records <name>` | Prints a domain's DNS records, each with its id, what it sets and its phase. Changes nothing. | Credentials |
 | `uniac domain record-add <name> <type> <host> <value> [--priority <n>]` | Adds an `MX`, `TXT` or `CNAME` record; written at the registrar once the domain is active. | Credentials |
 | `uniac domain record-remove <name> <id> [--silent]` | Removes the record with that id from the domain. | Credentials |
@@ -143,19 +143,19 @@ The `domains and routes` step runs before any image work:
   exit 4 until `uniac link` selects another project. An agent deletes a
   project only when its user asks for it.
 - `route delete` returns once the route is deleted: its hostnames stop being
-  served at once. A deploy that still declares the route creates it again.
+  served at once. A deploy that declares the route creates it again.
 - `domain delete` removes the domain and its DNS records at once; routes
   naming it stay, their hostnames `refused`. The platform refuses any other
   phase with its reason (exit 8): an active domain is let go with
   `uniac domain auto-renew <name> off` and deleted once `expired`. A deploy
-  that still declares the domain requests it again, a new purchase, so
+  that declares the domain requests it again, a new purchase, so
   remove the declaration first. `domain record-remove` takes the record out
   of every read at once, and off the registrar after.
 - Success prints `Deleted service <name> from project <project>.` (plus the
   kept volume), `Deleted volume <name> and its data from project <project>.`,
   `Deleted route <name> from project <project>. Its hostnames are no longer
   served: <hostnames>.`, `Deleted domain <name>, which was <phase>.` (and that
-  a deploy still declaring it requests it again), `Removed <record> from
+  a deploy declaring it requests it again), `Removed <record> from
   <domain>; the registrar's entry is removed after.`, or `Deleted project <name>.` and that the platform
   finishes removing its services, endpoints and volumes; failure prints the
   `status` error block.

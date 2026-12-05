@@ -80,7 +80,7 @@ A domain's resource name is a local label, and several packages may declare
 the same `name`. A route's resource name is its name in the project: a DNS
 label, unique across all packages, as service names are. Neither is part of
 the generated description or its digest. A route is independent of
-`public_ports`: a service with none is still reached at the route's
+`public_ports`: a service with none is reached at the route's
 hostnames. A file needs at least one deployment declaration even when it
 declares domains or routes.
 [Domains and routes](https://docs.uniac.ai/composition/yaml.md#domains-and-routes).
