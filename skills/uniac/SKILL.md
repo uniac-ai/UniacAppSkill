@@ -66,9 +66,13 @@ Platform behavior: [platform.md](references/platform.md).
    binding, `deploy` opens a picker and saves the choice.
 5. **Deploy** with `uniac deploy`: declared domains and routes are applied
    first, then every image is built or pulled by the local
-   Docker daemon for `linux/amd64`, pushed, and every deployment declaration
-   submitted as a new version of its service, which replaces the service's
-   replicas; each service is then polled for up to five minutes.
+   Docker daemon for `linux/amd64`, pushed and named by its digest, and every
+   deployment declaration submitted and compared, as written, with its
+   service's newest version: an unchanged one changes nothing, a change of
+   only `replicas` or `public_ports` is applied to that version in place, and
+   any other change makes a new version, which replaces the service's
+   replicas; each service with work to follow is then polled for up to five
+   minutes.
 6. **Read state** with `uniac status` (whole project, volumes included) or
    `uniac status <service>`, what the application writes with
    `uniac logs <service>` (`-f` to follow), and what an instance holds with
@@ -107,8 +111,8 @@ Commands, destination selection, output and exit codes:
   every image locally, `image:` sources included, for `linux/amd64`, and
   pushes it; base images need an amd64 variant. `.dockerignore` shapes the
   build context.
-- **A declared `replicas` applies on every deploy.** Without it, a service's
-  new version keeps the count the service has, set in the dashboard or by an
+- **A declared `replicas` applies on every deploy.** Without it, a deploy
+  keeps the count the service has, set in the dashboard or by an
   earlier deploy, including zero for a paused service; a new service starts
   with one replica.
 - **A singleton's replacement stops the old replica first.** Each deploy of a
@@ -151,8 +155,10 @@ Commands, destination selection, output and exit codes:
   after the services it references have settled, so references within one
   deploy resolve on its first run; services that reference each other in a
   cycle are created together, and on a first deploy their references to each
-  other are left out with a warning until the next deploy. A changed value
-  reaches another service in that service's next deployment. Services start
+  other are left out with a warning. A deploy compares `env` as written, so
+  a left-out reference is filled in, and another service's changed value
+  picked up, only by the service's next new version, which a change to its
+  own declaration makes. Services start
   independently, so applications retry their connections to one another.
 - **A service stays until it is deleted.** Removing it from `uniac.yaml`
   leaves it running; `uniac service delete <name>` deletes it. Deleting a
@@ -167,22 +173,24 @@ Commands, destination selection, output and exit codes:
 - **Each replica's memory is reserved on a node.** A replica no node has
   room for stays `starting`, and the deploy stays in progress until a node
   has room.
-- **A larger `size_gb` (1–4096 GiB) grows a volume in place.** The deploy
-  completes without waiting, and the running container sees the added space
-  within seconds, without a restart. Until the storage has grown, the growth
-  is pending and retried; a deploy that declares the current size or less
-  withdraws it. A volume never shrinks: a deploy that declares less than its
+- **A larger `size_gb` (1–4096 GiB) grows a volume.** The deploy makes a
+  new version and completes without waiting, and the running container sees
+  the added space within seconds, without a restart. Until the storage has
+  grown, the growth is pending and retried; a new version that declares the
+  current size or less withdraws it, and an unchanged deploy leaves it
+  pending. A volume never shrinks: a deploy that declares less than its
   size is accepted and leaves the volume at its size. Storage is
   charged at the grown size. The same volume name binds the same data again,
   even at a new mount path.
-- **`public_ports` on redeploy:** omitted keeps the existing exposure,
-  including endpoints changed in the dashboard; `[]` removes it; a list
-  replaces it. Each service has one `http` and one `tcp` endpoint at most.
+- **`public_ports` states the whole exposure on every deploy:** omitted,
+  `null` or `[]` removes it, including endpoints changed in the dashboard; a
+  list replaces it. Each service has one `http` and one `tcp` endpoint at most.
 - **Each service's submission proceeds on its own.** Accepted work continues
-  after a local failure or an interruption; to return to an earlier release,
-  deploy that release's sources or images again, which gives every declared
-  service a new version. Exit 10 (`pending`) after the five-minute window
-  means that service's work is still in progress; services later in
+  after a local failure or an interruption. Deploying the same files after a
+  failed deploy tries that deploy again on the same version; to return to an
+  earlier release, deploy that release's sources or images again, which gives
+  every service whose declaration differs a new version. Exit 10
+  (`pending`) after the five-minute window means that service's work is still in progress; services later in
   reference order were not submitted (`not attempted`), so deploy again once
   it finishes.
 - **Tokens expire, and each platform accepts only its own.** `uniac auth
@@ -322,7 +330,9 @@ prints them with their ids, `uniac domain record-add <name> <type> <host>
 ## Reading the CLI
 
 `deploy` prints a stage record — `plan`, `link`, `build`, `push <service>`,
-`submit <service>`, `observe <service>` — followed by state rows; `status`
+`submit <service>` with its outcome (`accepted`, `applied in place` or
+`unchanged`), `observe <service>` when there is a task to follow — followed
+by state rows; `status`
 prints state. A `service` row carrying `v<N>` means a serving version was
 read. `instance <short> <status>, started <time>` rows give each instance's status
 after a deploy and in `status`: a crash loop shows as `unhealthy` or `failed`

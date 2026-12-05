@@ -10,17 +10,23 @@ What Uniac does with a deployed composition, compressed. Complete contracts:
 
 - A service's identity (name, endpoints, volume) persists
   across replica replacements and deployment versions.
-- Each deploy of a declaration creates a new **deployment version** of its
-  service; the newest successful version serves and older ones retire. A
-  deploy succeeds once the new version's containers are started and the
-  older versions' containers are removed, `replicas: 0` included; a container
+- Each deploy compares a declaration, as written, with its service's newest
+  **deployment version**. An unchanged declaration changes nothing, and no
+  version is made; after a failed deploy, it tries that deploy again on the
+  same version. A change of only `replicas` or `public_ports` is applied in
+  place to an `active` version whose deploy succeeded, adding or removing
+  only the replicas the count needs; any other change (image, start command,
+  `env`, size, volume) makes a new version. The newest successful version
+  serves and older ones retire. A deploy succeeds once the containers it adds
+  are started and those it replaces or drops are removed, `replicas: 0`
+  included; a container
   that exits after starting does not fail it, and one that cannot start
   does. A
   service keeps its type: a deploy that switches it between `service` and
   `singleton` is rejected.
 - **Stateless** services run interchangeable replicas; connections may land on
   any of them. The declaration's `replicas` (0–4) sets the count on each
-  deploy; without it, a new version keeps the service's count, set in the
+  deploy; without it, a deploy keeps the service's count, set in the
   dashboard or by an earlier deploy, including zero, and a new service starts
   with one replica. `uniac status` reports requested, effective and observed
   counts.
@@ -86,10 +92,10 @@ Details: [Runtime and deployment versions](https://docs.uniac.ai/resources/servi
 
 - `memory_mib` is a hard limit for a container's processes together: past
   it, a process is OOM-killed. `vcpu` is a ceiling on shared CPU.
-- A size belongs to a version: a deploy that omits a value keeps the
-  serving version's, and a new service gets 1 vCPU and 512 MiB. A version
-  from before sizing, at 256 MiB, moves to 512 MiB when a deploy omits
-  `memory_mib`.
+- A size belongs to a version: a deploy that declares another size makes a
+  new version, one that omits a value keeps the service's current value, and
+  a new service gets 1 vCPU and 512 MiB. A version from before sizing, at
+  256 MiB, moves to 512 MiB when a new version omits `memory_mib`.
 - Each replica's memory is reserved on its node. A replica no node has room
   for stays `starting`, and its deploy stays in progress until a node has
   room. Deleting the service always ends the wait; a lower replica count set
@@ -190,14 +196,14 @@ Details: [Domains](https://docs.uniac.ai/resources/domain.md#domains),
   when the referencing service's deployment version is created, against the
   values the services already serving run with, and stay with that version.
   On a project's first deploy the siblings are still starting, so their
-  references are left out with a warning. A service picks up another
-  service's new or changed value in its own next deployment version.
-- Every `uniac deploy` creates a new version of each declared service, so
-  running it again after the referenced services serve fills the left-out
-  values. Changing `env` ships a new version and restarts the service's
-  replicas.
-- Values are stored with the deployment, and the dashboard shows the serving
-  version's values.
+  references are left out with a warning.
+- A deploy compares `env` as written, references unresolved: a left-out
+  reference is filled in, and another service's new or changed value picked
+  up, only by the service's own next new version, which a change to its own
+  declaration makes. Changing `env` ships a new version and restarts the
+  service's replicas.
+- Values are stored with the deployment as written, and the dashboard shows
+  the serving version's values.
 
 Details: [Environment and references](https://docs.uniac.ai/resources/service.md#environment-and-references),
 [Resolution](https://docs.uniac.ai/resources/service.md#resolution).
@@ -210,15 +216,16 @@ Details: [Environment and references](https://docs.uniac.ai/resources/service.md
 | Declaring a name no service is bound to | Binds it with its data, even at a different `mount_path`. |
 | Declaring a name another service is bound to | Rejected: a volume is bound to one service at a time. |
 | Declaring a volume being deleted | Rejected when the deploy is submitted. |
-| Declaring an existing volume with a larger `size_gb` | Grows it: the deploy completes without waiting, and the running container sees the space within seconds, without a restart. |
+| Declaring an existing volume with a larger `size_gb` | Grows it: the deploy makes a new version and completes without waiting, and the running container sees the space within seconds, without a restart. |
 | Declaring an existing volume with a smaller `size_gb` | Accepted; the volume keeps its size, since a volume never shrinks. |
 | Removing the declaration, or deleting the service | Unbinds it; the data stays in the volume, which the project lists as `available` once its storage is released. |
 | Deleting the volume (dashboard, name confirmation) | Destroys the data; the volume is gone once its storage is released. Rejected while a service is bound to it. |
 | Deleting the project | Destroys every volume, bound or not. |
 
 `size_gb` is 1–4096 GiB. A growth is pending until the storage has grown: the
-volume's requested size is above its size, and it is retried; a deploy that
-declares the current size or less withdraws it. A volume still being created takes
+volume's requested size is above its size, and it is retried; a new version
+that declares the current size or less withdraws it, and an unchanged deploy
+leaves it pending. A volume still being created takes
 the latest declared size. Storage is charged at the volume's size, the grown
 size from the minute the volume shows it. A singleton service is bound to at
 most one volume.
