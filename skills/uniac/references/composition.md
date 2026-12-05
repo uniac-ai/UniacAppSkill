@@ -42,7 +42,7 @@ than `localhost`, `ip6-localhost` and `ip6-loopback`, which name loopback.
 |---|---|---|
 | `from` | Yes | A `service` or `singleton` definition in the same file. Several declarations may share one definition. |
 | `replicas` | No | An integer, 0–4 for a `service` definition and 0–1 for a `singleton`. Omitted or `null` keeps the service's current count; a new service runs one. |
-| `public_ports` | No | List of `{port: 1–65535, type: http \| tcp}`, one of each type at most. Omitted or `null` keeps the service's current exposure on redeploy, `[]` removes it, a list replaces it. |
+| `public_ports` | No | List of `{port: 1–65535, type: http \| tcp}`, one of each type at most. The service's whole exposure: omitted, `null` or `[]` removes it, endpoints set in the dashboard included; a list replaces it. |
 
 Every deployment declaration in the project contributes its service, and a
 definition runs once a declaration instantiates it. Deploying requires at

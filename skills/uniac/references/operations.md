@@ -10,7 +10,7 @@ contracts: [Uniac CLI](https://docs.uniac.ai/cli/overview.md),
 
 `npm install -g @uniac/cli` (Node 18+), or `npx -y @uniac/cli …` without
 installing. `uniac version` prints version, commit and build time. This
-skill describes release 0.3.39.
+skill describes release 0.3.40.
 
 ## Commands
 
@@ -20,7 +20,7 @@ skill describes release 0.3.39.
 | `uniac plan [--json] [--full] [--dir <path>]` | Validates the description and previews every deployment, then lists the declared domains (`Domains`, each noting that the deploy requests its purchase if the account does not hold it) and routes (`Routes`, hostnames `→ <service>:<port>`), from the files alone; `--json` prints `{project, digest, deployable, declarations}`. | Nothing |
 | `uniac project create <name>` | Creates a project on the account; prints name and slug. | Credentials |
 | `uniac link [-C <path>] [name-or-slug]` | Binds the local project to a remote one in `.uniac/deploy.json`; an exact slug or unique name skips the picker. | Credentials |
-| `uniac deploy [--dir <path>]` | Plans, applies declared domains and routes, builds or pulls images with local Docker (`linux/amd64`), pushes, submits every declaration, polls each service's deployment until it succeeds or fails, up to five minutes. | Credentials, Docker |
+| `uniac deploy [--dir <path>]` | Plans, applies declared domains and routes, builds or pulls images with local Docker (`linux/amd64`), pushes each image and names it by its digest, submits every declaration, polls each service's task, when the platform returns one, until it succeeds or fails, up to five minutes. | Credentials, Docker |
 | `uniac status [--dir <path>] [service]` | Reads the linked project's state; whole-project status also lists volumes. | Credentials, binding |
 | `uniac logs <service> [--instance <id>] [-f] [--previous] [--tail <n>] [--since <time>] [--timestamps] [--dir <path>]` | Prints what the service's instances write, each line prefixed with its instance; `-f` follows them until interrupted. | Credentials, binding |
 | `uniac exec <service> [--instance <id>] [-i] [--dir <path>] -- <command> [<arg>...]` | Runs one command in a running instance, prints its stdout and stderr, and exits with its exit code. | Credentials, binding |
@@ -95,8 +95,9 @@ counts and changes public endpoints
 `plan` → `link` (credential and project check) → `domains and routes`, when
 the project declares any (described below) → `build` (shared image work;
 services sharing a source share the build) → `push <service>` →
-`submit <service>` → `observe <service>` (poll every two seconds,
-five-minute deadline), in reference order: a service is submitted after the
+`submit <service>` (`accepted`, `applied in place` or `unchanged`) →
+`observe <service>`, when the submission returned a task (poll every two
+seconds, five-minute deadline), in reference order: a service is submitted after the
 declared services it references have settled, and services with no reference
 between them are submitted together before any is awaited. Failure,
 interruption or the five-minute deadline stops new local work, so services
@@ -324,7 +325,10 @@ The `domains and routes` step runs before any image work:
   bounded, and a line naming `uniac domain check <name>`. `domain tlds`
   prints `tld  first year  renews` and `<n> top-level domains are sold.`
   [Domains, routes and approvals](https://docs.uniac.ai/cli/output.md#domains-routes-and-approvals).
-- Per-service `release` blocks record the submission outcome: `accepted`,
+- Per-service `release` blocks record the submission outcome: `accepted`
+  (a version's deployment to follow: a new version's, or one tried again or
+  still in progress), `applied in place` (a task that changes the newest
+  version in place), `unchanged` (no version made, no task row),
   `rejected`, `not attempted`, or `acceptance unconfirmed` (the server may
   have accepted it). `state unread` is reported as a warning. Warnings leave
   the exit code unchanged, and a name-only `service` row means the service's
@@ -341,7 +345,8 @@ typed name, `logs -f --previous`, a `--month` not written `YYYY-MM`, an
 credential or HTTP 401) · 4 `not_linked` (no or mismatched binding, a
 `UNIAC_PROJECT_URL` naming no project, no projects to pick) · 5 `manifest` (description
 or ownership failure, missing build directory or Dockerfile) · 6 `build`
-(Docker daemon, pull or build failure) · 7 `push` · 8 `deploy_failed`
+(Docker daemon, pull or build failure) · 7 `push` (upload failure, or an
+image digest that cannot be read) · 8 `deploy_failed`
 (request or task failure, HTTP 403 or another refused platform read, a
 refused delete such as a missing service or project or a volume a service is
 bound to, a refused log read or an `--instance` matching no instance or
